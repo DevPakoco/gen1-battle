@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Set here as well as in Directory.Build.props, so this folder also builds on its own. -->
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Gen1Battle</RootNamespace>
+    <Description>Generation I link-battle rules engine. No game data included; load your own JSON.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Gen1Battle.Tests" />
+  </ItemGroup>
+</Project>

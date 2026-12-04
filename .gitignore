@@ -1,0 +1,7 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+# Real game data is supplied by the user and must never be committed.
+/data/

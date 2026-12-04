@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Gen1Battle.Demo</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- Runs on newer .NET versions too. -->
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Gen1Battle.Engine\Gen1Battle.Engine.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="demo-data.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
