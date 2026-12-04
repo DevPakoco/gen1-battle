@@ -124,7 +124,7 @@ public class StatGlitchTests
         // 342 -> 1026
         {
             var t = new BattleTest(
-                [NoCrit, MinDamage, Hit, PROC, NoCrit],
+                [NoCrit, MinDamage, Hit, PROC, NoCrit, MinDamage, Hit],
                 [new("Polypixel", "Mend", "Mind Crush") { Level = 58, StatExp = default }],
                 [new("Cloneking", "Blank Mind", "Mend") { Level = 99, StatExp = new(65535, 65535, 65535, 65535, 12 * 12) }]);
             var log = t.ExpectedLog;
@@ -169,9 +169,13 @@ public class StatGlitchTests
             t.ExpectedCreature(P2(1)).Hp += 2;
             log.Add(t.Healed(P2(1)));
             log.Add(new MoveEvent(P1(1), Move("Mind Crush"), P2(1)));
-            // Division by 0
-            BattleResult result = BattleResult.Error;
-            Assert.Equal(result, t.Update(Choice.Move(2), Choice.Move(2)));
+            log.Add(new FatalGlitchEvent(P1(1), FatalGlitch.DivisionByZero));
+            log.Add(new ResistedEvent(P2(1)));
+            t.ExpectedCreature(P2(1)).Hp = 0;
+            log.Add(t.Damaged(P2(1)));
+            log.Add(new FaintEvent(P2(1), false));
+            log.Add(new WinEvent(Player.P1));
+            Assert.Equal(BattleResult.Win, t.Update(Choice.Move(2), Choice.Move(2)));
             // (255/256) * (236/256) * (1/39)
             t.Verify();
         }
@@ -246,7 +250,7 @@ public class StatGlitchTests
         // Attack/Special > 255 vs. Defense/Special stat < 4.
         {
             var t = new BattleTest(
-                [Hit, Hit, Miss, Miss, NoCrit],
+                [Hit, Hit, Miss, Miss, NoCrit, MinDamage, Hit],
                 [new("Spikeshell", "Shriek") { Level = 65 }, new("Sporecrab", "Blade Dance", "Sap Bite")],
                 [new("Squeakrat", "Tail Wag") { Level = 2, StatExp = default }]);
             var log = t.ExpectedLog;
@@ -272,15 +276,19 @@ public class StatGlitchTests
             Assert.Equal(576, t.Active(Player.P1).Stats.Attack);
             Assert.Equal(3, t.Active(Player.P2).Stats.Defense);
             log.Add(new MoveEvent(P1(2), Move("Sap Bite"), P2(1)));
-            BattleResult result = BattleResult.Error;
-            Assert.Equal(result, t.Update(Choice.Move(2), Choice.Move(1)));
+            log.Add(new FatalGlitchEvent(P1(2), FatalGlitch.DivisionByZero));
+            t.ExpectedCreature(P2(1)).Hp = 0;
+            log.Add(t.Damaged(P2(1)));
+            log.Add(new FaintEvent(P2(1), false));
+            log.Add(new WinEvent(Player.P1));
+            Assert.Equal(BattleResult.Win, t.Update(Choice.Move(2), Choice.Move(1)));
             // (255/256) * (241/256) * (1/39)
             t.Verify();
         }
         // Defense/Special stat is 512 or 513 + Reflect/Light Screen.
         {
             var t = new BattleTest(
-                [NoCrit, MaxDamage, Hit, NoCrit, MaxDamage, Hit, Hit, NoCrit],
+                [NoCrit, MaxDamage, Hit, NoCrit, MaxDamage, Hit, Hit, NoCrit, MaxDamage, Hit],
                 [new("Spikeshell", "Tuck In", "Mirror Wall") { Level = 64, StatExp = new(0, 0, 12 * 12, 0, 0) }],
                 [new("Finchlet", "Breeze", "Grit Throw") { Level = 5, StatExp = default }]);
             var log = t.ExpectedLog;
@@ -309,8 +317,11 @@ public class StatGlitchTests
             log.Add(new MoveEvent(P1(1), Move("Mirror Wall"), P1(1)));
             log.Add(new FailEvent(P1(1), FailReason.None));
             log.Add(new MoveEvent(P2(1), Move("Breeze"), P1(1)));
-            BattleResult result = BattleResult.Error;
-            Assert.Equal(result, t.Update(Choice.Move(2), Choice.Move(1)));
+            log.Add(new FatalGlitchEvent(P2(1), FatalGlitch.DivisionByZero));
+            t.ExpectedCreature(P1(1)).Hp -= 12;
+            log.Add(t.Damaged(P1(1)));
+            log.Add(new TurnEvent(5));
+            Assert.Equal(BattleResult.Default, t.Update(Choice.Move(2), Choice.Move(1)));
             //  (255/256) * (228/256) * (1/39)
             t.Verify();
         }

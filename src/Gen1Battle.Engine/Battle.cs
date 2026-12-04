@@ -73,7 +73,9 @@ public sealed partial class Battle
     /// <see cref="Choice.Pass"/> for both and starts the battle.
     /// </summary>
     /// <exception cref="InvalidOperationException">The battle is over.</exception>
-    /// <exception cref="ArgumentException">A choice is not one of <see cref="GetChoices"/> or <see cref="GetItemChoices"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// A choice is not one of <see cref="GetChoices"/> or <see cref="GetItemChoices"/>, or <see cref="CanIdle"/> is false.
+    /// </exception>
     public BattleResult Update(Choice p1, Choice p2, IBattleLog? log = null)
     {
         if (_lastResult is { IsOver: true })
@@ -122,6 +124,14 @@ public sealed partial class Battle
             return 1;
         }
     }
+
+    /// <summary>
+    /// Whether <paramref name="player"/> can use <see cref="Choice.Idle"/> now, which is whenever it could open a
+    /// bag. <see cref="GetChoices"/> never lists it. <paramref name="request"/> is the kind of choice the last
+    /// <see cref="BattleResult"/> asked for.
+    /// </summary>
+    public bool CanIdle(Player player, ChoiceType request) =>
+        request == ChoiceType.Move && !IsForced(GetSide(player).Active);
 
     private static Side CreateSide(GameData data, IReadOnlyList<CreatureSetup> setups, IReadOnlyList<ItemSetup>? bag)
     {
@@ -196,6 +206,16 @@ public sealed partial class Battle
         {
             BattleResult last = _lastResult.Value;
             request = player == Player.P1 ? last.P1 : last.P2;
+        }
+
+        if (choice.Type == ChoiceType.Idle)
+        {
+            if (!CanIdle(player, request))
+            {
+                throw new ArgumentException($"{player}: can't idle now. See {nameof(CanIdle)}.");
+            }
+
+            return;
         }
 
         if (choice.Type == ChoiceType.Item)
@@ -287,16 +307,6 @@ public sealed partial class Battle
 
         if (n == before)
         {
-            // GLITCH: Transform + Mirror Move / Metronome PP softlock. An empty slot that got PP back
-            // (see IncrementPP) stops the cartridge from offering Struggle, and no move can be picked.
-            for (int slot = 1; slot <= 4; slot++)
-            {
-                if (active.Moves[slot - 1].IsEmpty && active.Moves[slot - 1].PP != 0)
-                {
-                    return n;
-                }
-            }
-
             output[n++] = Choice.Move(0);
         }
 

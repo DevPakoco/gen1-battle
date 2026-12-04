@@ -39,8 +39,7 @@ internal static class Rolls
 
     /// <summary>
     /// R11 (<c>ApplyAttackToEnemyPokemon</c>): Psywave power, re-rolled until below <paramref name="max"/>.
-    /// The cartridge's two Game Boys disagree on whether 0 is re-rolled; like pkmn we allow 0
-    /// (see docs/mechanics.md).
+    /// The cartridge's two Game Boys disagree on whether 0 is re-rolled, so the caller decides.
     /// </summary>
     public static byte Psywave(Battle battle, byte max)
     {

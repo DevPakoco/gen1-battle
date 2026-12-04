@@ -14,7 +14,7 @@ public class MoveSelectionGlitchTests
     [Fact]
     [PortedFrom("pkmn/engine gen1/test.zig: Freeze top move selection glitch")]
     [Source("core.asm:MainInBattleLoop")]
-    public void Thawed_creature_uses_the_move_selected_last_and_desyncs()
+    public void Thawed_creature_uses_the_move_selected_last()
     {
         var t = new BattleTest(
             [NoCrit, MinDamage, Hit, LowProc, NoCrit, MinDamage, Hit, NoCrit, MinDamage, Hit],
@@ -43,25 +43,30 @@ public class MoveSelectionGlitchTests
         t.ExpectedLog.Add(new TurnEvent(3));
         Assert.Equal(BattleResult.Default, t.Update(Choice.Switch(2), Choice.Pass));
 
-        // Still Blank Mind, but after thawing the cartridge uses the move in the first slot
-        // (Mind Crush, with 0 PP) on one Game Boy: desync.
+        // Still Blank Mind. The other Game Boy uses the move in the first slot instead (Mind Crush),
+        // which is also the slot that loses PP.
         Assert.Equal(new[] { Choice.Move(0) }, t.Choices(Player.P1, ChoiceType.Move));
         t.ExpectedLog.Add(new MoveEvent(P2(1), Move("Blaze Blast"), P1(1)));
         t.ExpectedLog.Add(new ResistedEvent(P1(1)));
         t.ExpectedCreature(P1(1)).Hp -= 50;
         t.ExpectedLog.Add(t.Damaged(P1(1)));
         t.ExpectedLog.Add(new CureStatusEvent(P1(1), Status.Freeze, CureStatusReason.Message));
-        Assert.Equal(BattleResult.Error, t.Update(Choice.Move(0), Choice.Move(2)));
+        t.ExpectedLog.Add(new FatalGlitchEvent(P1(1), FatalGlitch.ThawDesync));
+        t.ExpectedLog.Add(new MoveEvent(P1(1), Move("Blank Mind"), P1(1)));
+        t.ExpectedLog.Add(new BoostEvent(P1(1), BoostReason.Special, 2));
+        t.ExpectedLog.Add(new TurnEvent(4));
+        Assert.Equal(BattleResult.Default, t.Update(Choice.Move(0), Choice.Move(2)));
+        Assert.Equal(63, t.Active(Player.P1).Moves[0].PP);
         t.Verify();
     }
 
     [Fact]
     [PortedFrom("pkmn/engine gen1/test.zig: Defrost move forcing")]
     [Source("effects.asm:CheckDefrost")]
-    public void Switching_keeps_the_last_selected_move_and_defrosting_desyncs()
+    public void Thawed_creature_can_use_the_move_of_the_one_it_replaced()
     {
         var t = new BattleTest(
-            [NoCrit, MinDamage, Hit, NoCrit, MinDamage, Hit, LowProc, NoCrit, MinDamage, Hit],
+            [NoCrit, MinDamage, Hit, NoCrit, MinDamage, Hit, LowProc, NoCrit, MinDamage, Hit, NoCrit, MinDamage, Hit],
             [new("Pendulum", "Flop", "Frost Fist", "Ember Fist") { Level = 50 }],
             [new("Leafling", "Vine Lash") { Level = 6 }, new("Swirlfist", "Wave Crash", "Water Shot") { Level = 40 }]);
 
@@ -85,14 +90,38 @@ public class MoveSelectionGlitchTests
         t.ExpectedLog.Add(new TurnEvent(3));
         Assert.Equal(BattleResult.Default, t.Update(Choice.Move(2), Choice.Switch(2)));
 
-        // Thawed, the creature uses Wave Crash on one Game Boy and Vine Lash on the other.
+        // Thawed, the creature uses Vine Lash, which it doesn't know. The other Game Boy uses Wave Crash.
         Assert.Equal(new[] { Choice.Switch(2), Choice.Move(0) }, t.Choices(Player.P2, ChoiceType.Move));
         t.ExpectedLog.Add(new MoveEvent(P1(1), Move("Ember Fist"), P2(2)));
         t.ExpectedLog.Add(new ResistedEvent(P2(2)));
         t.ExpectedCreature(P2(2)).Hp -= 23;
         t.ExpectedLog.Add(t.Damaged(P2(2)));
         t.ExpectedLog.Add(new CureStatusEvent(P2(2), Status.Freeze, CureStatusReason.Message));
-        Assert.Equal(BattleResult.Error, t.Update(Choice.Move(3), Choice.Move(0)));
+        t.ExpectedLog.Add(new FatalGlitchEvent(P2(2), FatalGlitch.ThawDesync));
+        t.ExpectedLog.Add(new MoveEvent(P2(2), Move("Vine Lash"), P1(1)));
+        t.ExpectedCreature(P1(1)).Hp -= 7;
+        t.ExpectedLog.Add(t.Damaged(P1(1)));
+        t.ExpectedLog.Add(new TurnEvent(4));
+        Assert.Equal(BattleResult.Default, t.Update(Choice.Move(3), Choice.Move(0)));
+        t.Verify();
+    }
+
+    [Fact]
+    public void Thawed_creature_does_nothing_if_no_move_was_ever_selected()
+    {
+        var t = new BattleTest(
+            [NoCrit, MinDamage, Hit],
+            [new("Pendulum", "Ember Fist") { Level = 50 }],
+            [new("Swirlfist", "Wave Crash") { Level = 40, Status = Status.Freeze }]);
+
+        t.ExpectedLog.Add(new MoveEvent(P1(1), Move("Ember Fist"), P2(1)));
+        t.ExpectedLog.Add(new ResistedEvent(P2(1)));
+        t.ExpectedCreature(P2(1)).Hp -= 23;
+        t.ExpectedLog.Add(t.Damaged(P2(1)));
+        t.ExpectedLog.Add(new CureStatusEvent(P2(1), Status.Freeze, CureStatusReason.Message));
+        t.ExpectedLog.Add(new FatalGlitchEvent(P2(1), FatalGlitch.ThawWithoutMove));
+        t.ExpectedLog.Add(new TurnEvent(2));
+        Assert.Equal(BattleResult.Default, t.Update(Choice.Move(1), Choice.Move(0)));
         t.Verify();
     }
 

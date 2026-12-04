@@ -15,7 +15,6 @@ public sealed partial class Battle
     {
         Ok,
         Done,
-        Error,
 
         /// <summary>Use the move without the "can move" step (Thrash continuation).</summary>
         SkipCan,
@@ -30,18 +29,15 @@ public sealed partial class Battle
 
     private BattleResult DoUpdate(Choice c1, Choice c2)
     {
+        // Idling works like using an item that does nothing.
+        c1 = c1.Type == ChoiceType.Idle ? ItemAlreadyUsed : c1;
+        c2 = c2.Type == ChoiceType.Idle ? ItemAlreadyUsed : c2;
+
         bool skip1 = false;
         bool skip2 = false;
 
-        if (SelectMove(Player.P1, c1, c2, ref skip1) is { } r1)
-        {
-            return r1;
-        }
-
-        if (SelectMove(Player.P2, c2, c1, ref skip2) is { } r2)
-        {
-            return r2;
-        }
+        SelectMove(Player.P1, c1, c2, ref skip1);
+        SelectMove(Player.P2, c2, c1, ref skip2);
 
         // A trapping move continues when the target switches out, but the switch clears Binding first.
         bool rewrap1 = GetSide(Player.P1).Active.Volatiles.Binding && c2.Type == ChoiceType.Switch;
@@ -92,11 +88,11 @@ public sealed partial class Battle
         return EndTurn();
     }
 
-    private BattleResult? SelectMove(Player player, Choice choice, Choice foeChoice, ref bool skipTurn)
+    private void SelectMove(Player player, Choice choice, Choice foeChoice, ref bool skipTurn)
     {
         if (choice.Type == ChoiceType.Pass)
         {
-            return null;
+            return;
         }
 
         Side side = GetSide(player);
@@ -106,30 +102,31 @@ public sealed partial class Battle
         // Pre-battle menu.
         if (volatiles.Recharging || volatiles.Rage)
         {
-            return null;
+            return;
         }
 
         volatiles.Flinch = false;
         if (volatiles.Thrashing || volatiles.Charging)
         {
-            return null;
+            return;
         }
 
         // Battle menu.
         if (choice.Type is ChoiceType.Switch or ChoiceType.Item)
         {
-            return null;
+            return;
         }
 
         // Pre-move select.
         if (Status.IsFrozen(stored.Status) || Status.IsAsleep(stored.Status) || volatiles.Bide)
         {
-            return null;
+            return;
         }
 
         if (volatiles.Binding)
         {
-            // GLITCH: Partial trapping move Mirror Move link battle glitch.
+            // GLITCH: Partial trapping move Mirror Move link battle glitch. The user's own Game Boy goes
+            // on with the trapping move; the other one uses Mirror Move again.
             if (foeChoice.Type == ChoiceType.Switch)
             {
                 MoveData last = Data.GetMove(side.Active.Moves[side.LastMove.Index - 1].Id);
@@ -140,24 +137,23 @@ public sealed partial class Battle
 
                 if (last.Effect == MoveEffect.MirrorMove)
                 {
-                    return BattleResult.Error;
+                    Report(player, FatalGlitch.MirrorMoveDesync);
                 }
             }
 
-            return null;
+            return;
         }
 
         if (GetFoe(player).Active.Volatiles.Binding)
         {
             skipTurn = true;
             side.LastSelectedMove = Side.SkipTurnMove;
-            return null;
+            return;
         }
 
         // Move select.
         volatiles.State = 0;
         SaveMove(player, choice);
-        return null;
     }
 
     private void SaveMove(Player player, Choice choice)
@@ -165,6 +161,13 @@ public sealed partial class Battle
         Side side = GetSide(player);
         if (choice.Data == 0)
         {
+            // GLITCH: Transform + Mirror Move / Metronome PP softlock. An empty slot that got PP back
+            // (see IncrementPP) stops the cartridge from offering Struggle, and no move can be picked.
+            if (side.Active.Moves.Any(m => m.IsEmpty && m.PP != 0))
+            {
+                Report(player, FatalGlitch.StruggleFreeze);
+            }
+
             side.LastSelectedMove = StruggleId();
             return;
         }
@@ -286,16 +289,12 @@ public sealed partial class Battle
     {
         bool residual = true;
         bool replace = GetSide(player).Stored.IsFainted;
-        if (ExecuteMove(player, playerChoice, playerRewrap, playerSkip, ref residual) is { } r1)
-        {
-            return r1;
-        }
-
+        ExecuteMove(player, playerChoice, playerRewrap, playerSkip, ref residual);
         if (!replace)
         {
-            if (playerChoice.Type != ChoiceType.Switch && CheckFaint(foePlayer) is { } r2)
+            if (playerChoice.Type != ChoiceType.Switch && CheckFaint(foePlayer) is { } r1)
             {
-                return r2;
+                return r1;
             }
 
             if (residual)
@@ -303,9 +302,9 @@ public sealed partial class Battle
                 HandleResidual(player);
             }
 
-            if (CheckFaint(player) is { } r3)
+            if (CheckFaint(player) is { } r2)
             {
-                return r3;
+                return r2;
             }
         }
         else if (foeChoice.Type == ChoiceType.Pass)
@@ -315,16 +314,12 @@ public sealed partial class Battle
 
         residual = true;
         replace = GetSide(foePlayer).Stored.IsFainted;
-        if (ExecuteMove(foePlayer, foeChoice, foeRewrap, foeSkip, ref residual) is { } r4)
-        {
-            return r4;
-        }
-
+        ExecuteMove(foePlayer, foeChoice, foeRewrap, foeSkip, ref residual);
         if (!replace)
         {
-            if (foeChoice.Type != ChoiceType.Switch && CheckFaint(player) is { } r5)
+            if (foeChoice.Type != ChoiceType.Switch && CheckFaint(player) is { } r3)
             {
-                return r5;
+                return r3;
             }
 
             if (residual)
@@ -332,29 +327,29 @@ public sealed partial class Battle
                 HandleResidual(foePlayer);
             }
 
-            if (CheckFaint(foePlayer) is { } r6)
+            if (CheckFaint(foePlayer) is { } r4)
             {
-                return r6;
+                return r4;
             }
         }
 
         return null;
     }
 
-    private BattleResult? ExecuteMove(Player player, Choice choice, bool rewrap, bool skip, ref bool residual)
+    private void ExecuteMove(Player player, Choice choice, bool rewrap, bool skip, ref bool residual)
     {
         Side side = GetSide(player);
 
         if (choice.Type == ChoiceType.Switch)
         {
             SwitchIn(player, choice.Data, initial: false);
-            return null;
+            return;
         }
 
         // The item was used before anyone moved.
         if (choice.Type == ChoiceType.Item)
         {
-            return null;
+            return;
         }
 
         if (side.LastSelectedMove == Side.SkipTurnMove)
@@ -364,7 +359,7 @@ public sealed partial class Battle
                 _log.Write(new CantEvent(ActiveIdent(player), CantReason.Bound));
             }
 
-            return null;
+            return;
         }
 
         byte slot = choice.Data;
@@ -377,21 +372,18 @@ public sealed partial class Battle
             slot = side.LastMove.Index;
             ActiveCreature active = side.Active;
             byte status = side.Stored.Status;
-            auto = IsForced(active) || rewrap || active.Volatiles.Binding || active.Volatiles.Bide
+            bool busy = IsForced(active) || rewrap || active.Volatiles.Binding || active.Volatiles.Bide
                 || Data.GetMove(side.LastSelectedMove).Effect == MoveEffect.HyperBeam
                 || Status.IsFrozen(status) || Status.IsAsleep(status);
 
             // Otherwise the creature thawed (or woke) since the choice was made. The two Game Boys
             // agree only if the last selected move happens to be in the first slot.
-            if (!auto)
+            if (!busy && (slot != 1 || active.Moves[0].Id != side.LastSelectedMove))
             {
-                if (slot != 1 || active.Moves[0].Id != side.LastSelectedMove)
-                {
-                    return BattleResult.Error;
-                }
-
-                auto = true;
+                Report(player, FatalGlitch.ThawDesync);
             }
+
+            auto = true;
         }
 
         bool skipCan = false;
@@ -399,9 +391,7 @@ public sealed partial class Battle
         switch (BeforeMove(player, skip, ref residual))
         {
             case BeforeMoveResult.Done:
-                return null;
-            case BeforeMoveResult.Error:
-                return BattleResult.Error;
+                return;
             case BeforeMoveResult.SkipCan:
                 skipCan = true;
                 break;
@@ -412,10 +402,10 @@ public sealed partial class Battle
 
         if (!skipCan && !CanMove(player, slot, auto, skipPP, from: 0, ref residual))
         {
-            return null;
+            return;
         }
 
-        return DoMove(player, slot, auto, ref residual);
+        DoMove(player, slot, auto, ref residual);
     }
 
     // core.asm CheckPlayerStatusConditions / CheckEnemyStatusConditions, in the cartridge's order.
@@ -486,11 +476,11 @@ public sealed partial class Battle
             }
         }
 
-        // Only possible if a creature started the battle asleep or frozen and woke before its side
-        // ever selected a move: the two Game Boys desync.
+        // The creature thawed since the choice was made, and there is no last selected move to use.
         if (side.LastSelectedMove == 0)
         {
-            return BeforeMoveResult.Error;
+            Report(player, FatalGlitch.ThawWithoutMove);
+            return BeforeMoveResult.Done;
         }
 
         if (v.Confusion)
@@ -525,12 +515,8 @@ public sealed partial class Battle
                     ref Stats foeStats = ref foe.Active.Stats;
                     ushort foeDefense = foeStats.Defense;
                     foeStats.Defense = active.Stats.Defense;
-                    bool ok = CalcDamage(player, player.Foe(), ConfusionHit, crit: false);
+                    CalcDamage(player, player.Foe(), ConfusionHit, crit: false);
                     foeStats.Defense = foeDefense;
-                    if (!ok)
-                    {
-                        return BeforeMoveResult.Error;
-                    }
 
                     // No type adjustment, damage roll or hit check. GLITCH: Substitute + Confusion
                     // glitch. The Substitute checked is the user's, the one damaged the foe's.
@@ -805,14 +791,10 @@ public sealed partial class Battle
         bool foeOut = foeFainted && foe.FindFirstAlive() == 0;
         bool more = playerOut || foeOut;
 
-        if (Faint(player, done: !(more || foeFainted)) is { } r1)
+        Faint(player, done: !(more || foeFainted));
+        if (foeFainted)
         {
-            return r1;
-        }
-
-        if (foeFainted && Faint(player.Foe(), done: !more) is { } r2)
-        {
-            return r2;
+            Faint(player.Foe(), done: !more);
         }
 
         if (playerOut && foeOut)
@@ -839,21 +821,21 @@ public sealed partial class Battle
             : new BattleResult(ResultType.None, foeChoice, ChoiceType.Switch);
     }
 
-    private BattleResult? Faint(Player player, bool done)
+    private void Faint(Player player, bool done)
     {
         Side side = GetSide(player);
         Side foe = GetFoe(player);
         Check(side.Stored.IsFainted, "fainting with HP left");
 
-        // GLITCH: if the foe is storing energy with Bide, the faint clears only the high byte of
-        // its stored damage; a non-zero low byte desyncs the two Game Boys (pkmn `faint`).
+        // GLITCH: if the foe is storing energy with Bide, the faint clears only the high byte of its
+        // stored damage on its own Game Boy, and all of it on the other one.
         ref Volatiles foeVolatiles = ref foe.Active.Volatiles;
         if (foeVolatiles.Bide)
         {
             foeVolatiles.State &= 255;
             if (foeVolatiles.State != 0)
             {
-                return BattleResult.Error;
+                Report(player.Foe(), FatalGlitch.BideDesync);
             }
         }
 
@@ -865,7 +847,6 @@ public sealed partial class Battle
         side.Stored.Status = Status.None;
 
         _log.Write(new FaintEvent(ActiveIdent(player), done));
-        return null;
     }
 
     // core.asm HandlePoisonBurnLeechSeed. No rolls. Runs even if the user is already at 0 HP
@@ -925,7 +906,8 @@ public sealed partial class Battle
         Turn++;
         if (Turn == ushort.MaxValue)
         {
-            return BattleResult.Error;
+            _log.Write(new TieEvent());
+            return BattleResult.Tie;
         }
 
         _log.Write(new TurnEvent(Turn));
@@ -933,6 +915,9 @@ public sealed partial class Battle
     }
 
     internal void Log(BattleEvent e) => _log.Write(e);
+
+    /// <summary>The original games would break here. The battle goes on.</summary>
+    private void Report(Player player, FatalGlitch glitch) => _log.Write(new FatalGlitchEvent(ActiveIdent(player), glitch));
 
     private static void Check(bool condition, string what)
     {

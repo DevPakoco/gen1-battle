@@ -18,6 +18,8 @@ public enum ChoiceType : byte
     Move,
     Switch,
     Item,
+    /// <summary>Not in the original games. See <see cref="Choice.Idle"/>.</summary>
+    Idle,
 }
 
 /// <summary>
@@ -36,6 +38,12 @@ public readonly record struct Choice(ChoiceType Type, byte Data)
 
     public static Choice Pass => default;
 
+    /// <summary>
+    /// The creature sits out the turn. The original games don't have this choice: it's for games built on the
+    /// engine where only one player may act. <see cref="Battle.CanIdle"/> says when it's allowed.
+    /// </summary>
+    public static Choice Idle => new(ChoiceType.Idle, 0);
+
     public static Choice Move(byte slot) => new(ChoiceType.Move, slot);
 
     public static Choice Switch(byte position) => new(ChoiceType.Switch, position);
@@ -46,6 +54,7 @@ public readonly record struct Choice(ChoiceType Type, byte Data)
     public override string ToString() => Type switch
     {
         ChoiceType.Pass => "pass",
+        ChoiceType.Idle => "idle",
         ChoiceType.Move => $"move {Data}",
         ChoiceType.Item => MoveSlot == 0 ? $"item {Data} on {Target}" : $"item {Data} on {Target}, move {MoveSlot}",
         _ => $"switch {Data}",
@@ -60,8 +69,6 @@ public enum ResultType : byte
     Win,
     Lose,
     Tie,
-    /// <summary>The cartridge would desync or freeze here; the battle cannot continue.</summary>
-    Error,
 }
 
 /// <summary>
@@ -78,8 +85,6 @@ public readonly record struct BattleResult(ResultType Type, ChoiceType P1, Choic
     public static BattleResult Lose => new(ResultType.Lose, ChoiceType.Pass, ChoiceType.Pass);
 
     public static BattleResult Tie => new(ResultType.Tie, ChoiceType.Pass, ChoiceType.Pass);
-
-    public static BattleResult Error => new(ResultType.Error, ChoiceType.Pass, ChoiceType.Pass);
 
     public bool IsOver => Type != ResultType.None;
 }

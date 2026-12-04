@@ -47,10 +47,10 @@ public class SavedBattleTests
         lines.AddRange(random.P2.Select(c => "P2 " + Describe(c)));
 
         BattleResult result = Update(Choice.Pass, Choice.Pass);
-        while (!result.IsOver && battle.Turn < MaxTurns
-            && random.Pick(Player.P1, result.P1) is Choice p1
-            && random.Pick(Player.P2, result.P2) is Choice p2)
+        while (!result.IsOver && battle.Turn < MaxTurns)
         {
+            Choice p1 = random.Pick(Player.P1, result.P1);
+            Choice p2 = random.Pick(Player.P2, result.P2);
             result = Update(p1, p2);
         }
 

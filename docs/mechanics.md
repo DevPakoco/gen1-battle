@@ -8,6 +8,7 @@ routine they reproduce, such as `core.asm: CriticalHitTest`.
 - [Every roll](#every-roll)
 - [Order within a turn](#order-within-a-turn)
 - [Items](#items)
+- [Idling](#idling)
 - [Decisions](#decisions)
 - [Not included](#not-included)
 
@@ -40,7 +41,7 @@ To match the cartridge, the engine must make the same rolls in the same order.
 | R8 | Critical hit | Rotate `X` left 3 bits; critical if below the rate. No roll for moves with power 0 or set damage. |
 | R9 | Damage | Rotate `X` right 1 bit, re-roll until it is 217 or more, then `damage × X / 255`. No roll if damage is below 2. |
 | R10 | Hit or miss | Hits if `X < accuracy`, so even 255 misses 1 time in 256. No roll if the move can't miss or can't hit. |
-| R11 | Psywave damage | Re-roll until `X < level × 1.5`. |
+| R11 | Psywave damage | Re-roll until `X < level × 1.5` and isn't 0. |
 | R12 | Number of hits | As R7. Two-hit moves don't roll. |
 | R13 | Burn, freeze or paralysis chance | `X < 26` (10%) or `X < 77` (30%). |
 | R14 | Poison chance | `X < 52` (20%) or `X < 103` (40%). |
@@ -90,13 +91,25 @@ Bugs of the original games that the engine keeps:
 - A Dire Hit lowers the critical hit rate, as Focus Energy does.
 - A Max Ether can be wasted on a move with full PP if the move has PP Ups.
 
+## Idling
+
+`Choice.Idle` is **not in the original games**. It lets a player sit out a turn, for games built on the engine where
+only one player may act. It works like using an item that does nothing:
+
+- The creature doesn't move, so it isn't checked for sleep, paralysis or confusion. A turn of sleep or confusion
+  doesn't pass either.
+- It still takes poison, burn and Leech Seed damage when it would have moved.
+- It isn't allowed when items aren't.
+- A trapping move goes on and uses up one attack.
+- It writes nothing to the log.
+
 ## Decisions
 
 Where the sources disagree, or where the two Game Boys would:
 
 | Topic | What the engine does |
 |---|---|
-| Cartridge freezes and desyncs | The battle ends with `ResultType.Error`. |
+| Cartridge freezes and desyncs | The battle goes on, and the log gets a `FatalGlitchEvent`. [FatalGlitch.cs](../src/Gen1Battle.Engine/Logging/FatalGlitch.cs) says what happens after each one. |
 | Yellow vs Red/Blue | Follows Yellow in both places where link battles differ: a move that can flinch clears the target's recharge even when it doesn't flinch, and PP Ups don't stop Struggle from being offered. |
 | Critical hits after Transform | Use the base Speed of the species transformed into. |
 | Moves with power 0 | Make no critical hit roll. pkmn/engine makes one and ignores it. |
@@ -105,7 +118,8 @@ Where the sources disagree, or where the two Game Boys would:
 | One-hit KO moves | Have the power your data gives them (1 on the cartridge), so Counter accepts the Normal ones. |
 | Type chart | Applied in the order of your data file. The order can change the rounding. |
 | Thawing | Any Fire move with a burn, freeze or paralysis chance thaws its target. |
-| Psywave | The two Game Boys disagree on the range. The engine allows 0, as pkmn/engine does. |
+| Both select Counter | Both fail, as on the cartridge. |
+| Turn limit | The battle ends in a tie at turn 65,535. The cartridge has no limit. |
 | Freezing a creature that must recharge | The two Game Boys disagree. The engine keeps the recharge, as pkmn/engine does. |
 
 ## Not included

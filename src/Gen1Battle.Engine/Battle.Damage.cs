@@ -20,7 +20,7 @@ public sealed partial class Battle
 
     // core.asm ExecutePlayerMove from PlayerCalcMoveDamage on. The cartridge does crit, damage and
     // then the hit check, and sets up multi-hit moves later.
-    private BattleResult? DoMove(Player player, byte slot, bool auto, ref bool residual)
+    private void DoMove(Player player, byte slot, bool auto, ref bool residual)
     {
         Side side = GetSide(player);
         Side foe = GetFoe(player);
@@ -39,14 +39,16 @@ public sealed partial class Battle
         // SetDamageEffects skip the crit and damage steps.
         if (move.Effect is MoveEffect.SuperFang or MoveEffect.SpecialDamage)
         {
-            return SpecialDamage(player, move);
+            SpecialDamage(player, move);
+            return;
         }
 
         bool crit = CheckCriticalHit(player, move);
 
         if (counter)
         {
-            return CounterDamage(player, move);
+            CounterDamage(player, move);
+            return;
         }
 
         LastDamage = 0;
@@ -59,10 +61,9 @@ public sealed partial class Battle
                 ohko = side.Active.Stats.Speed >= foe.Active.Stats.Speed;
                 LastDamage = ohko ? ushort.MaxValue : (ushort)0;
             }
-            else if (!CalcDamage(player, foePlayer, move, crit))
+            else
             {
-                // GLITCH: Division by 0 freezes the cartridge.
-                return BattleResult.Error;
+                CalcDamage(player, foePlayer, move, crit);
             }
 
             if (LastDamage == 0)
@@ -90,19 +91,21 @@ public sealed partial class Battle
 
         if (move.Effect == MoveEffect.MirrorMove)
         {
-            return MirrorMove(player, slot, auto, ref residual);
+            MirrorMove(player, slot, auto, ref residual);
+            return;
         }
 
         if (move.Effect == MoveEffect.Metronome)
         {
-            return Metronome(player, slot, auto, ref residual);
+            Metronome(player, slot, auto, ref residual);
+            return;
         }
 
         // ResidualEffects2: the effect makes its own hit check.
         if (move.Effect.RunsOnEnd())
         {
             OnEnd(player, move);
-            return null;
+            return;
         }
 
         if (miss)
@@ -144,7 +147,7 @@ public sealed partial class Battle
                 BuildRage(foePlayer);
             }
 
-            return null;
+            return;
         }
 
         // The cartridge sets multi-hit moves up after the first hit; doing it here is the same.
@@ -211,7 +214,7 @@ public sealed partial class Battle
         // A broken Substitute cancels the rest of the move, "always happen" effects included.
         if (nullified)
         {
-            return null;
+            return;
         }
 
         if (move.Effect.AlwaysHappens())
@@ -221,7 +224,7 @@ public sealed partial class Battle
 
         if (foe.Stored.IsFainted)
         {
-            return null;
+            return;
         }
 
         if (!move.Effect.IsSpecial())
@@ -233,15 +236,13 @@ public sealed partial class Battle
             }
             else if (move.Effect == MoveEffect.Disable)
             {
-                return DisableEffect(player, move);
+                DisableEffect(player, move);
             }
             else
             {
                 MoveEffectAfterHit(player, move);
             }
         }
-
-        return null;
     }
 
     // Effects that happen whenever the move hits (cartridge "AlwaysHappenSideEffects").
@@ -274,7 +275,7 @@ public sealed partial class Battle
 
     // core.asm HandleCounterMove: double the last damage dealt by either side, if the foe's
     // last move was a damaging Normal or Fighting move.
-    private BattleResult? CounterDamage(Player player, MoveData move)
+    private void CounterDamage(Player player, MoveData move)
     {
         Side foe = GetFoe(player);
         Player foePlayer = player.Foe();
@@ -282,33 +283,34 @@ public sealed partial class Battle
         if (LastDamage == 0)
         {
             _log.Write(new FailEvent(ActiveIdent(player), FailReason.None));
-            return null;
+            return;
         }
 
         // The cartridge decides with the foe's last *loaded* move data; `Counterable` stands in for
         // it. That data is stale when the foe's turn ended early, which can desync the two Game Boys.
-        bool used = foe.LastMove.Counterable;
+        // The foe choosing Counter too always makes it fail.
+        bool used = foe.LastMove.Counterable && !IsTagged(foe.LastSelectedMove, MoveTag.Counter);
         MoveData? selected = foe.LastSelectedMove is 0 or Side.SkipTurnMove ? null : Data.GetMove(foe.LastSelectedMove);
         bool counterable = selected is not null && selected.Power > 0 && !IsTagged(selected.Id, MoveTag.Counter)
             && selected.Type is CreatureType.Normal or CreatureType.Fighting;
 
-        if (!used && !counterable)
+        if (used != counterable)
         {
-            _log.Write(new FailEvent(ActiveIdent(player), FailReason.None));
-            return null;
+            Report(player, FatalGlitch.CounterDesync);
         }
 
-        // GLITCH: Counter desync.
-        if (!used || !counterable)
+        // The user's own Game Boy looks at the move the foe used.
+        if (!used)
         {
-            return BattleResult.Error;
+            _log.Write(new FailEvent(ActiveIdent(player), FailReason.None));
+            return;
         }
 
         LastDamage = (ushort)Math.Min(LastDamage * 2, ushort.MaxValue);
 
         if (!CheckHit(player, move))
         {
-            return null;
+            return;
         }
 
         ApplyDamage(foePlayer, foePlayer, DamageReason.None);
@@ -316,12 +318,10 @@ public sealed partial class Battle
         {
             BuildRage(foePlayer);
         }
-
-        return null;
     }
 
     // core.asm MirrorMoveCopyMove: uses the foe's last used move.
-    private BattleResult? MirrorMove(Player player, byte slot, bool auto, ref bool residual)
+    private void MirrorMove(Player player, byte slot, bool auto, ref bool residual)
     {
         Side side = GetSide(player);
         Side foe = GetFoe(player);
@@ -331,20 +331,20 @@ public sealed partial class Battle
         if (foe.LastUsedMove == 0 || Data.GetMove(foe.LastUsedMove).Effect == MoveEffect.MirrorMove)
         {
             _log.Write(new FailEvent(ActiveIdent(player), FailReason.None));
-            return null;
+            return;
         }
 
         IncrementPP(side, slot);
         if (!CanMove(player, slot, auto, skipPP: false, from: mirrorMove, ref residual))
         {
-            return null;
+            return;
         }
 
-        return DoMove(player, slot, auto, ref residual);
+        DoMove(player, slot, auto, ref residual);
     }
 
     // core.asm MetronomePickMove: uses a random move.
-    private BattleResult? Metronome(Player player, byte slot, bool auto, ref bool residual)
+    private void Metronome(Player player, byte slot, bool auto, ref bool residual)
     {
         Side side = GetSide(player);
         byte metronome = side.LastSelectedMove;
@@ -353,10 +353,10 @@ public sealed partial class Battle
         IncrementPP(side, slot);
         if (!CanMove(player, slot, auto, skipPP: false, from: metronome, ref residual))
         {
-            return null;
+            return;
         }
 
-        return DoMove(player, slot, auto, ref residual);
+        DoMove(player, slot, auto, ref residual);
     }
 
     // ResidualEffects2 (cartridge: run after the hit check, instead of damage).
@@ -454,8 +454,8 @@ public sealed partial class Battle
         return Rolls.CriticalHit(this, (byte)rate);
     }
 
-    // core.asm GetDamageVarsForPlayerAttack + CalculateDamage. Returns false on division by 0.
-    private bool CalcDamage(Player player, Player targetPlayer, MoveData move, bool crit)
+    // core.asm GetDamageVarsForPlayerAttack + CalculateDamage.
+    private void CalcDamage(Player player, Player targetPlayer, MoveData move, bool crit)
     {
         Side side = GetSide(player);
         Side target = GetSide(targetPlayer);
@@ -481,7 +481,8 @@ public sealed partial class Battle
 
         if (def == 0)
         {
-            return false;
+            Report(player, FatalGlitch.DivisionByZero);
+            def = 1;
         }
 
         int d = (level * 2 / 5) + 2;
@@ -492,7 +493,6 @@ public sealed partial class Battle
         d = Math.Min(MaxBaseDamage, d) + 2;
 
         LastDamage = (ushort)d;
-        return true;
     }
 
     // A critical hit uses the unmodified stats of both sides and ignores Reflect / Light Screen.
@@ -565,7 +565,7 @@ public sealed partial class Battle
 
     // core.asm ApplyAttackToEnemyPokemon for Super Fang and SPECIAL_DAMAGE_EFFECT moves.
     // The cartridge runs the hit check first and computes the damage when applying it.
-    private BattleResult? SpecialDamage(Player player, MoveData move)
+    private void SpecialDamage(Player player, MoveData move)
     {
         Side side = GetSide(player);
         Side foe = GetFoe(player);
@@ -573,7 +573,7 @@ public sealed partial class Battle
 
         if (!CheckHit(player, move))
         {
-            return null;
+            return;
         }
 
         if (move.Effect == MoveEffect.SuperFang)
@@ -595,25 +595,11 @@ public sealed partial class Battle
                     LastDamage = 40;
                     break;
                 case MoveTag.Psywave:
-                    int max = side.Stored.Level * 3 / 2;
-
-                    // GLITCH: Psywave infinite loop when the cap is 0 or 1.
-                    if (max <= 1)
-                    {
-                        return BattleResult.Error;
-                    }
-
-                    LastDamage = Rolls.Psywave(this, (byte)max);
+                    LastDamage = PsywaveDamage(player);
                     break;
                 default:
                     throw new InvalidOperationException($"Move '{move.Name}' has effect SpecialDamage but no set-damage tag.");
             }
-        }
-
-        // GLITCH: Psywave power 0 desyncs the two Game Boys.
-        if (LastDamage == 0)
-        {
-            return BattleResult.Error;
         }
 
         ApplyDamage(foePlayer, foePlayer, DamageReason.None);
@@ -621,8 +607,30 @@ public sealed partial class Battle
         {
             BuildRage(foePlayer);
         }
+    }
 
-        return null;
+    private byte PsywaveDamage(Player player)
+    {
+        int max = GetSide(player).Stored.Level * 3 / 2;
+        if (max <= 1)
+        {
+            Report(player, FatalGlitch.PsywaveFreeze);
+            return 1;
+        }
+
+        byte damage = Rolls.Psywave(this, (byte)max);
+        if (damage == 0)
+        {
+            Report(player, FatalGlitch.PsywaveDesync);
+
+            // The user's own Game Boy rolls again.
+            while (damage == 0)
+            {
+                damage = Rolls.Psywave(this, (byte)max);
+            }
+        }
+
+        return damage;
     }
 
     /// <summary>

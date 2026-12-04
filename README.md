@@ -83,6 +83,31 @@ Pass one of those choices to `Update`. Using an item takes the player's turn, an
 PP items need to know the PP Ups of each creature. The default is three on every move, so set
 `CreatureSetup.PPUps` to 0 for creatures without any.
 
+### Sitting out a turn
+
+**This isn't in the original games.** If your game has turns where only one player acts, the other one can use
+`Choice.Idle`. `GetChoices` never lists it, so nothing changes if you don't use it.
+
+```csharp
+if (battle.CanIdle(Player.P2, result.P2))
+    result = battle.Update(p1, Choice.Idle, log);
+```
+
+A creature can't idle while it recharges, uses Rage or Thrash, or is in the middle of a two-turn move. Use
+`Choice.Move(0)` then, which continues the move. [docs/mechanics.md](docs/mechanics.md#idling) has the details.
+
+### Bugs that broke the original games
+
+Some bugs froze the original games, or made the two Game Boys of a link battle disagree. Here the battle goes on, and
+the log gets a `FatalGlitchEvent` that says which bug it was and who caused it. You could use it for achievements:
+
+```csharp
+foreach (FatalGlitchEvent e in log.Events.OfType<FatalGlitchEvent>())
+    Console.WriteLine($"{e.Who.Player} found {e.Glitch}!");
+```
+
+[FatalGlitch.cs](src/Gen1Battle.Engine/Logging/FatalGlitch.cs) describes them all.
+
 ## Your own creatures, moves and items
 
 Everything is in one JSON file. Copy [demo-data.json](samples/Gen1Battle.Demo/demo-data.json) to start yours.

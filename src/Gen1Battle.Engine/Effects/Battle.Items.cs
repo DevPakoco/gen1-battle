@@ -8,6 +8,9 @@ namespace Gen1Battle;
 
 public sealed partial class Battle
 {
+    /// <summary>The player has nothing left to do this turn, as if it had used an item.</summary>
+    private static readonly Choice ItemAlreadyUsed = new(ChoiceType.Item, 0);
+
     /// <summary>
     /// The items <paramref name="player"/> can use now, one choice per item, target and (if the item needs
     /// one) move. <paramref name="request"/> is the kind of choice the last <see cref="BattleResult"/> asked
@@ -111,15 +114,14 @@ public sealed partial class Battle
             UseItem(Player.P2, c2);
         }
 
-        // Nothing left to do this turn, as if it had used an item.
         if (WokeUpTooLate(Player.P1, c1, asleep1))
         {
-            c1 = new Choice(ChoiceType.Item, 0);
+            c1 = ItemAlreadyUsed;
         }
 
         if (WokeUpTooLate(Player.P2, c2, asleep2))
         {
-            c2 = new Choice(ChoiceType.Item, 0);
+            c2 = ItemAlreadyUsed;
         }
     }
 
@@ -127,6 +129,12 @@ public sealed partial class Battle
     private void UseItem(Player player, Choice choice)
     {
         Side side = GetSide(player);
+        if (choice == ItemAlreadyUsed)
+        {
+            UseUpTrappingAttack(side);
+            return;
+        }
+
         ref ItemSlot slot = ref side.Bag[choice.Data - 1];
         ItemData item = Data.GetItem(slot.Id);
         Creature target = side.Get(choice.Target);
@@ -226,7 +234,13 @@ public sealed partial class Battle
                 break;
         }
 
-        // A trapping move goes on while its user uses items.
+        UseUpTrappingAttack(side);
+    }
+
+    // A trapping move goes on while its user uses items.
+    private static void UseUpTrappingAttack(Side side)
+    {
+        ref Volatiles v = ref side.Active.Volatiles;
         if (v.Binding)
         {
             v.Attacks--;

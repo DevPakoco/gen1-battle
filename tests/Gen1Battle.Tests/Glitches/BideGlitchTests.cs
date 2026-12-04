@@ -166,8 +166,10 @@ public class BideGlitchTests
             log.Add(t.Damaged(P2(1)));
             t.ExpectedCreature(P1(1)).Hp = 0;
             log.Add(t.Damaged(P1(1), DamageReason.Poison));
-            BattleResult result = BattleResult.Error;
-            Assert.Equal(result, t.Update(Choice.Move(2), Choice.Move(0)));
+            log.Add(new FatalGlitchEvent(P2(1), FatalGlitch.BideDesync));
+            log.Add(new FaintEvent(P1(1), true));
+            Assert.Equal(new BattleResult(ResultType.None, ChoiceType.Switch, ChoiceType.Pass), t.Update(Choice.Move(2), Choice.Move(0)));
+            Assert.Equal(191, t.Active(Player.P2).Volatiles.State);
             t.Verify();
         }
     }

@@ -172,7 +172,7 @@ public class TrappingGlitchTests
         // https://pkmn.cc/bulba-glitch-1#Mirror_Move_glitch
         const byte MIN_WRAP = 0;
         var t = new BattleTest(
-            [MIN_WRAP, NoCrit, MaxDamage, Miss, MIN_WRAP, NoCrit, MaxDamage, Hit],
+            [MIN_WRAP, NoCrit, MaxDamage, Miss, MIN_WRAP, NoCrit, MaxDamage, Hit, MIN_WRAP, NoCrit, MaxDamage, Hit],
             [new("Crestwing", "Quickstep", "Parrot")],
             [new("Flamewing", "Glower", "Flame Ring"), new("Dozetapir", "Thump")]);
         var log = t.ExpectedLog;
@@ -191,8 +191,13 @@ public class TrappingGlitchTests
         log.Add(new CantEvent(P2(1), CantReason.Bound));
         log.Add(new TurnEvent(3));
         Assert.Equal(BattleResult.Default, t.Update(Choice.Move(2), Choice.Move(1)));
-        BattleResult result = BattleResult.Error;
-        Assert.Equal(result, t.Update(Choice.Move(0), Choice.Switch(2)));
+        log.Add(new FatalGlitchEvent(P1(1), FatalGlitch.MirrorMoveDesync));
+        log.Add(t.Switched(P2(2)));
+        log.Add(new MoveEvent(P1(1), Move("Flame Ring"), P2(2)));
+        t.ExpectedCreature(P2(2)).Hp -= 12;
+        log.Add(t.Damaged(P2(2)));
+        log.Add(new TurnEvent(4));
+        Assert.Equal(BattleResult.Default, t.Update(Choice.Move(0), Choice.Switch(2)));
         t.Verify();
     }
 }

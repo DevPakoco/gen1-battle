@@ -43,7 +43,7 @@ public class CounterGlitchTests
     public void Simultaneous_Counter_bug()
     {
         var t = new BattleTest(
-            [NoCrit, MinDamage, Hit, NoCrit, MinDamage, Hit, NoCrit],
+            [NoCrit, MinDamage, Hit, NoCrit, MinDamage, Hit, NoCrit, NoCrit],
             [new("Boulderhog", "Heave"), new("Puffnurse", "Payback")],
             [new("Bullhorn", "Heave"), new("Napbelly", "Payback")]);
         var log = t.ExpectedLog;
@@ -61,9 +61,13 @@ public class CounterGlitchTests
         log.Add(t.Switched(P2(2)));
         log.Add(new TurnEvent(3));
         Assert.Equal(BattleResult.Default, t.Update(Choice.Switch(2), Choice.Switch(2)));
+        // pkmn expects a desync, but the cartridge makes Counter fail whenever the foe selected it too.
         log.Add(new MoveEvent(P1(2), Move("Payback"), P2(2)));
-        BattleResult result = BattleResult.Error;
-        Assert.Equal(result, t.Update(Choice.Move(1), Choice.Move(1)));
+        log.Add(new FailEvent(P1(2), FailReason.None));
+        log.Add(new MoveEvent(P2(2), Move("Payback"), P1(2)));
+        log.Add(new FailEvent(P2(2), FailReason.None));
+        log.Add(new TurnEvent(4));
+        Assert.Equal(BattleResult.Default, t.Update(Choice.Move(1), Choice.Move(1)));
         // (255/256) * (255/256)
         t.Verify();
     }
@@ -211,7 +215,7 @@ public class CounterGlitchTests
         // Desync
         {
             var t = new BattleTest(
-                [Hit, PAR_CAN, NoCrit, MinDamage, Hit, NoCrit, MinDamage, Hit, PAR_CANT, NoCrit],
+                [Hit, PAR_CAN, NoCrit, MinDamage, Hit, NoCrit, MinDamage, Hit, PAR_CANT, NoCrit, Hit],
                 [new("Voltfox", "Quickstep", "Bump")],
                 [new("Puffnurse", "Static Pulse", "Deep Sip", "Payback") { Level = 80 }]);
             var log = t.ExpectedLog;
@@ -235,8 +239,11 @@ public class CounterGlitchTests
             // (3/4) * (242/256) * (255/256) * (191/256) * (231/256) * (1/39) ** 2
             log.Add(new CantEvent(P1(1), CantReason.Paralysis));
             log.Add(new MoveEvent(P2(1), Move("Payback"), P1(1)));
-            BattleResult result = BattleResult.Error;
-            Assert.Equal(result, t.Update(Choice.Move(1), Choice.Move(3)));
+            log.Add(new FatalGlitchEvent(P2(1), FatalGlitch.CounterDesync));
+            t.ExpectedCreature(P1(1)).Hp -= 2 * 9;
+            log.Add(t.Damaged(P1(1)));
+            log.Add(new TurnEvent(4));
+            Assert.Equal(BattleResult.Default, t.Update(Choice.Move(1), Choice.Move(3)));
             // (1/4) * (255/256) vs. (1/4)
             t.Verify();
         }

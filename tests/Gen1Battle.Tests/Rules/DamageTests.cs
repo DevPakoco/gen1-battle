@@ -253,11 +253,11 @@ public class DamageTests
     [Fact]
     [PortedFrom("pkmn/engine gen1/test.zig: Psywave effect")]
     [Source("core.asm:ApplyAttackToEnemyPokemon")]
-    public void Psywave_rerolls_until_below_the_cap_and_power_0_desyncs()
+    public void Psywave_rerolls_until_below_the_cap_and_not_0()
     {
-        // Level 59: cap 88, so 88 is re-rolled. Level 42: cap 63; 255 is re-rolled and 0 desyncs.
+        // Level 59: cap 88, so 88 is re-rolled. Level 42: cap 63; 255 and 0 are re-rolled.
         var t = new BattleTest(
-            [Hit, 88, 87, Hit, 255, 0],
+            [Hit, 88, 87, Hit, 255, 0, 0, 62],
             [new("Shadowgas", "Mind Wave") { Level = 59 }],
             [new("Moonbell", "Mind Wave") { Level = 42 }]);
 
@@ -265,8 +265,12 @@ public class DamageTests
         t.ExpectedCreature(P2(1)).Hp -= 87;
         t.ExpectedLog.Add(t.Damaged(P2(1)));
         t.ExpectedLog.Add(new MoveEvent(P2(1), Move("Mind Wave"), P1(1)));
+        t.ExpectedLog.Add(new FatalGlitchEvent(P2(1), FatalGlitch.PsywaveDesync));
+        t.ExpectedCreature(P1(1)).Hp -= 62;
+        t.ExpectedLog.Add(t.Damaged(P1(1)));
+        t.ExpectedLog.Add(new TurnEvent(2));
 
-        Assert.Equal(BattleResult.Error, t.Update(Choice.Move(1), Choice.Move(1)));
+        Assert.Equal(BattleResult.Default, t.Update(Choice.Move(1), Choice.Move(1)));
         t.Verify();
     }
 
@@ -274,7 +278,7 @@ public class DamageTests
     [Fact]
     [PortedFrom("pkmn/engine gen1/test.zig: Psywave infinite loop")]
     [Source("core.asm:ApplyAttackToEnemyPokemon")]
-    public void Psywave_at_level_1_loops_forever()
+    public void Psywave_at_level_1_deals_1_damage()
     {
         var t = new BattleTest(
             [Hit, Hit],
@@ -284,8 +288,12 @@ public class DamageTests
         t.ExpectedLog.Add(new MoveEvent(P2(1), Move("Tail Wag"), P1(1)));
         t.ExpectedLog.Add(new BoostEvent(P1(1), BoostReason.Defense, -1));
         t.ExpectedLog.Add(new MoveEvent(P1(1), Move("Mind Wave"), P2(1)));
+        t.ExpectedLog.Add(new FatalGlitchEvent(P1(1), FatalGlitch.PsywaveFreeze));
+        t.ExpectedCreature(P2(1)).Hp -= 1;
+        t.ExpectedLog.Add(t.Damaged(P2(1)));
+        t.ExpectedLog.Add(new TurnEvent(2));
 
-        Assert.Equal(BattleResult.Error, t.Update(Choice.Move(1), Choice.Move(1)));
+        Assert.Equal(BattleResult.Default, t.Update(Choice.Move(1), Choice.Move(1)));
         t.Verify();
     }
 

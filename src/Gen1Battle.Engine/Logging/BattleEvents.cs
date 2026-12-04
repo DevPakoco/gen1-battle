@@ -81,6 +81,12 @@ public sealed record LastStillEvent : BattleEvent;
 /// <summary>The previous move missed.</summary>
 public sealed record LastMissEvent : BattleEvent;
 
+/// <summary>
+/// The original games would have frozen or desynced here. The battle goes on, and <paramref name="Who"/> is the
+/// creature that caused it.
+/// </summary>
+public sealed record FatalGlitchEvent(Ident Who, FatalGlitch Glitch) : BattleEvent;
+
 public enum CantReason : byte { Sleep, Freeze, Paralysis, Bound, Flinch, Disable, Recharge, PP }
 
 public enum DamageReason : byte { None, Poison, Burn, Confusion, LeechSeed, RecoilOf }

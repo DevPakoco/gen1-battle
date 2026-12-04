@@ -58,7 +58,7 @@ public sealed partial class Battle
 
     // effects.asm DisableEffect. Remembers the slot (for move selection) and the move id (for
     // the "tried to use a disabled move" check), like the cartridge.
-    private BattleResult? DisableEffect(Player player, MoveData move)
+    private void DisableEffect(Player player, MoveData move)
     {
         ActiveCreature foe = GetFoe(player).Active;
         ref Volatiles v = ref foe.Volatiles;
@@ -66,48 +66,32 @@ public sealed partial class Battle
 
         if (!CheckHit(player, move))
         {
-            return null;
+            return;
         }
 
         if (v.DisabledSlot != 0)
         {
             _log.Write(new FailEvent(foeIdent, FailReason.None));
-            return null;
+            return;
         }
 
-        int n = 0;
-        bool error = true;
-        foreach (MoveSlot m in foe.Moves)
+        if (!foe.Moves.Any(m => !m.IsEmpty && m.PP > 0))
         {
-            if (m.PP > 0)
+            // GLITCH: Transform + Mirror Move / Metronome PP softlock. If an empty slot has PP, the
+            // cartridge loops forever looking for a slot to disable. Otherwise it treats this as a miss.
+            if (foe.Moves.Any(m => m.PP > 0))
             {
-                n++;
-                if (!m.IsEmpty)
-                {
-                    error = false;
-                }
+                Report(player, FatalGlitch.DisableFreeze);
             }
-        }
 
-        // The cartridge treats this as a miss.
-        if (n == 0)
-        {
             _log.Write(new FailEvent(foeIdent, FailReason.None));
-            return null;
-        }
-
-        // GLITCH: Transform + Mirror Move / Metronome PP softlock. Only empty slots have PP, so the
-        // cartridge loops forever looking for a slot to disable.
-        if (error)
-        {
-            return BattleResult.Error;
+            return;
         }
 
         v.DisabledSlot = Rolls.MoveSlot(this, foe.Moves, checkPP: true);
         v.DisableTurns = Rolls.DisableDuration(this);
         v.DisabledMove = foe.Moves[v.DisabledSlot - 1].Id;
         _log.Write(new StartEvent(foeIdent, StartReason.Disable, v.DisabledMove));
-        return null;
     }
 
     // move_effects/drain_hp.asm DrainHPEffect_: heals half the damage dealt (at least 1).

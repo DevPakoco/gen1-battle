@@ -32,8 +32,8 @@ public sealed class RandomBattle
 
     public Battle Battle { get; }
 
-    /// <summary>A random legal choice (an item half of the time, if there are any), or null if the player has none (a cartridge softlock).</summary>
-    public Choice? Pick(Player player, ChoiceType request)
+    /// <summary>A random legal choice (an item half of the time, if there are any).</summary>
+    public Choice Pick(Player player, ChoiceType request)
     {
         IReadOnlyList<Choice> items = Battle.GetItemChoices(player, request);
         if (items.Count > 0 && Next(2) == 0)
@@ -42,7 +42,7 @@ public sealed class RandomBattle
         }
 
         int n = Battle.GetChoices(player, request, _buffer);
-        return n == 0 ? null : _buffer[Next(n)];
+        return _buffer[Next(n)];
     }
 
     private CreatureSetup[] Team() => Enumerable.Range(0, 1 + Next(6)).Select(_ => Creature()).ToArray();

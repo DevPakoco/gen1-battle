@@ -252,7 +252,7 @@ public class CopyMoveGlitchTests
         // Struggle softlock
         {
             var t = new BattleTest(
-                [Hit, TIE_1, Hit, Hit, Hit, NoCrit, MinDamage, Miss],
+                [Hit, TIE_1, Hit, Hit, Hit, NoCrit, MinDamage, Miss, NoCrit, MinDamage, Miss, Miss],
                 [new("Blobcopy", "Morph") { Level = 34 }, new("Smogball", "Big Bang")],
                 [new("Sparrowpeck", "Snarl", "Glower", "Parrot") { Level = 23 }]);
             var log = t.ExpectedLog;
@@ -286,7 +286,16 @@ public class CopyMoveGlitchTests
             log.Add(t.Switched(P1(1)));
             log.Add(new TurnEvent(5));
             Assert.Equal(BattleResult.Default, t.Update(Choice.Switch(2), Choice.Pass));
-            Assert.Empty(t.Choices(Player.P1));
+            Assert.Equal([Choice.Move(0)], t.Choices(Player.P1));
+            log.Add(new FatalGlitchEvent(P1(1), FatalGlitch.StruggleFreeze));
+            log.Add(new MoveEvent(P1(1), Move("Strain"), P2(1)));
+            log.Add(new LastMissEvent());
+            log.Add(new MissEvent(P1(1)));
+            log.Add(new MoveEvent(P2(1), Move("Snarl"), P1(1)));
+            log.Add(new LastMissEvent());
+            log.Add(new MissEvent(P2(1)));
+            log.Add(new TurnEvent(6));
+            Assert.Equal(BattleResult.Default, t.Update(Choice.Move(0), Choice.Move(1)));
             t.Verify();
         }
         // Disable softlock
@@ -317,8 +326,10 @@ public class CopyMoveGlitchTests
             Assert.Equal(BattleResult.Default, t.Update(Choice.Switch(2), Choice.Switch(2)));
             log.Add(t.Switched(P1(1)));
             log.Add(new MoveEvent(P2(2), Move("Lockdown"), P1(1)));
-            BattleResult result = BattleResult.Error;
-            Assert.Equal(result, t.Update(Choice.Switch(2), Choice.Move(1)));
+            log.Add(new FatalGlitchEvent(P2(2), FatalGlitch.DisableFreeze));
+            log.Add(new FailEvent(P1(1), FailReason.None));
+            log.Add(new TurnEvent(5));
+            Assert.Equal(BattleResult.Default, t.Update(Choice.Switch(2), Choice.Move(1)));
             t.Verify();
         }
     }

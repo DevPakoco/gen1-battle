@@ -278,11 +278,10 @@ public class TurnTests
         Assert.Equal(30, t.ActualAt(P2(1)).Moves[0].PP);
     }
 
-    // The cartridge's turn counter is 16 bits; pkmn (cartridge mode) ends the battle with an error
-    // when it would overflow.
+    // The turn counter is 16 bits. The cartridge has none.
     [Fact]
     [PortedFrom("pkmn/engine gen1/test.zig: end turn (turn limit)")]
-    public void Turn_counter_overflow_is_an_error()
+    public void Battle_ends_in_a_tie_when_turns_run_out()
     {
         var t = new BattleTest(
             [new("Leafling", "Bump") { Hp = 1 }, new("Emberpup", "Scratchy")],
@@ -296,7 +295,8 @@ public class TurnTests
         Assert.Equal(ushort.MaxValue - 1, t.Battle.Turn);
 
         t.ExpectedLog.AddRange([t.Switched(P1(1)), t.Switched(P2(1))]);
-        Assert.Equal(BattleResult.Error, t.Update(Choice.Switch(2), Choice.Switch(2)));
+        t.ExpectedLog.Add(new TieEvent());
+        Assert.Equal(BattleResult.Tie, t.Update(Choice.Switch(2), Choice.Switch(2)));
         Assert.Equal(ushort.MaxValue, t.Battle.Turn);
         t.Verify();
     }
