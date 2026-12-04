@@ -17,25 +17,37 @@ public enum ChoiceType : byte
     Pass,
     Move,
     Switch,
+    Item,
 }
 
 /// <summary>
 /// A player's decision for one update.
 /// Move: <see cref="Data"/> is the move slot 1–4, or 0 for Struggle / a forced move.
 /// Switch: <see cref="Data"/> is the party position 2–6 (position 1 is the active creature).
+/// Item: <see cref="Data"/> is the bag slot, starting at 1.
 /// </summary>
 public readonly record struct Choice(ChoiceType Type, byte Data)
 {
+    /// <summary>The party position 1–6 an item is used on. Only for items.</summary>
+    public byte Target { get; init; }
+
+    /// <summary>The move slot 1–4 an item restores PP to, or 0. Only for items.</summary>
+    public byte MoveSlot { get; init; }
+
     public static Choice Pass => default;
 
     public static Choice Move(byte slot) => new(ChoiceType.Move, slot);
 
     public static Choice Switch(byte position) => new(ChoiceType.Switch, position);
 
+    public static Choice Item(byte slot, byte target = 1, byte moveSlot = 0) =>
+        new(ChoiceType.Item, slot) { Target = target, MoveSlot = moveSlot };
+
     public override string ToString() => Type switch
     {
         ChoiceType.Pass => "pass",
         ChoiceType.Move => $"move {Data}",
+        ChoiceType.Item => MoveSlot == 0 ? $"item {Data} on {Target}" : $"item {Data} on {Target}, move {MoveSlot}",
         _ => $"switch {Data}",
     };
 }

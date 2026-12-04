@@ -33,6 +33,9 @@ public sealed class Creature
     /// <summary>Four slots; empty slots come last.</summary>
     public MoveSlot[] Moves { get; }
 
+    /// <summary>PP Ups used on each move slot (0–3). They raise the PP that items can restore.</summary>
+    public byte[] PPUps { get; init; } = [3, 3, 3, 3];
+
     public ushort Hp { get; set; }
 
     /// <summary>See <see cref="State.Status"/>.</summary>
@@ -40,5 +43,5 @@ public sealed class Creature
 
     public bool IsFainted => Hp == 0;
 
-    public Creature Clone() => new(Species, Level, Stats, (MoveSlot[])Moves.Clone(), Hp, Status);
+    public Creature Clone() => new(Species, Level, Stats, (MoveSlot[])Moves.Clone(), Hp, Status) { PPUps = (byte[])PPUps.Clone() };
 }

@@ -1,4 +1,4 @@
-// Made-up creatures and moves for the demo. Copy this file to start your own; README.md explains the format.
+// Made-up creatures, moves and items for the demo. Copy this file to start your own; README.md explains the format.
 {
   "species": [
     { "name": "Cindercub", "types": ["Fire"], "baseStats": { "hp": 60, "attack": 75, "defense": 55, "speed": 80, "special": 70 } },
@@ -117,5 +117,11 @@
     { "attacker": "Ice", "defender": "Grass", "multiplier": 2 },
     { "attacker": "Ice", "defender": "Dragon", "multiplier": 2 },
     { "attacker": "Dragon", "defender": "Dragon", "multiplier": 2 }
+  ],
+  "items": [
+    { "name": "Berry Tonic", "effect": "HealHp", "amount": 50 },
+    { "name": "Cure-All Salve", "effect": "CureAny" },
+    { "name": "Spark of Life", "effect": "Revive" },
+    { "name": "Attack Drops", "effect": "XAttack" }
   ]
 }

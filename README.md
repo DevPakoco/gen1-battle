@@ -60,12 +60,30 @@ while (!result.IsOver)
 
 - `Choice.Move(slot)` uses move 1–4. Slot 0 is Struggle, or a move the creature can't stop using.
   `Choice.Switch(position)` switches to party position 2–6.
+- To use items, give a player a bag (see [Items](#items)).
 - `BattleResult` is from Player 1's view. While the battle continues, `P1` and `P2` say what kind of choice each
   player makes next.
 - The log receives what happened as events (`MoveEvent`, `DamageEvent`...). Write your own `IBattleLog` to update
   your screen, as the demo's [ConsoleBattleLog.cs](samples/Gen1Battle.Demo/ConsoleBattleLog.cs) does.
 
-## Your own creatures and moves
+### Items
+
+Link battles don't allow items, so players only have them if you give them a bag:
+
+```csharp
+var battle = Battle.Create(data, team1, team2, random, p1Bag: [new ItemSetup("Berry Tonic", 3)]);
+
+// Each turn, next to GetChoices: what the player can use now, and on which creature.
+IReadOnlyList<Choice> items = battle.GetItemChoices(Player.P1, result.P1);
+```
+
+Pass one of those choices to `Update`. Using an item takes the player's turn, and it happens before anyone moves.
+`battle.GetSide(Player.P1).Bag` has what is left.
+
+PP items need to know the PP Ups of each creature. The default is three on every move, so set
+`CreatureSetup.PPUps` to 0 for creatures without any.
+
+## Your own creatures, moves and items
 
 Everything is in one JSON file. Copy [demo-data.json](samples/Gen1Battle.Demo/demo-data.json) to start yours.
 
@@ -82,6 +100,11 @@ Everything is in one JSON file. Copy [demo-data.json](samples/Gen1Battle.Demo/de
   ],
   "typeChart": [
     { "attacker": "Water", "defender": "Fire", "multiplier": 2 }  // 0, 0.5 or 2; neutral pairs omitted; order matters
+  ],
+  "items": [            // optional
+    { "name": "...",
+      "effect": "HealHp",  // see src/Gen1Battle.Engine/Data/ItemData.cs
+      "amount": 20 }       // HP or PP restored; leave it out to restore everything
   ]
 }
 ```

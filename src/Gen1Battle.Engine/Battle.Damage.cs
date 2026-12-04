@@ -735,6 +735,10 @@ public sealed partial class Battle
             mist = true;
             miss = true;
         }
+        else if (volatiles.XAccuracy)
+        {
+            return true;
+        }
         else
         {
             // GLITCH: Thrash / Petal Dance / Rage reuse the accuracy stored on their first turn,

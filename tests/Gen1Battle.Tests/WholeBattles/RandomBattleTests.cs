@@ -10,14 +10,16 @@ public class RandomBattleTests
     /// <summary>Two creatures that only heal or do nothing would never finish.</summary>
     private const int MaxTurns = 1000;
 
-    [Fact]
-    public void Random_battles_run_to_the_end()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Random_battles_run_to_the_end(bool items)
     {
         int decided = 0;
         int errors = 0;
         for (int number = 0; number < Battles; number++)
         {
-            var random = new RandomBattle(number);
+            var random = new RandomBattle(number, items);
             Battle battle = random.Battle;
             BattleResult result = battle.Update(Choice.Pass, Choice.Pass);
 

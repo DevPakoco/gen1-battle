@@ -1,4 +1,4 @@
-// Creatures and moves for tests. The names are invented; the stats and types match real ones. Ids are 1-based positions in each array, so only append to keep ids stable.
+// Creatures, moves and items for tests. The names are invented; the stats and types match real ones. Ids are 1-based positions in each array, so only append to keep ids stable.
 {
   "species": [
     { "name": "Sparkmouse", "types": ["Electric"], "baseStats": { "hp": 35, "attack": 55, "defense": 30, "speed": 90, "special": 50 } },
@@ -357,5 +357,30 @@
     { "attacker": "Ice", "defender": "Grass", "multiplier": 2 },
     { "attacker": "Ice", "defender": "Dragon", "multiplier": 2 },
     { "attacker": "Dragon", "defender": "Dragon", "multiplier": 2 }
+  ],
+  "items": [
+    { "name": "Tonic", "effect": "HealHp", "amount": 20 },
+    { "name": "Full Tonic", "effect": "HealHp" },
+    { "name": "Cure-All Tonic", "effect": "FullRestore" },
+    { "name": "Venom Salve", "effect": "CurePoison" },
+    { "name": "Burn Salve", "effect": "CureBurn" },
+    { "name": "Thaw Salve", "effect": "CureFreeze" },
+    { "name": "Wake Salve", "effect": "CureSleep" },
+    { "name": "Limber Salve", "effect": "CureParalysis" },
+    { "name": "Cure-All Salve", "effect": "CureAny" },
+    { "name": "Spark of Life", "effect": "Revive" },
+    { "name": "Flame of Life", "effect": "MaxRevive" },
+    { "name": "Focus Tea", "effect": "RestorePP", "amount": 10 },
+    { "name": "Strong Focus Tea", "effect": "RestorePP" },
+    { "name": "Mind Tea", "effect": "RestoreAllPP", "amount": 10 },
+    { "name": "Strong Mind Tea", "effect": "RestoreAllPP" },
+    { "name": "Attack Drops", "effect": "XAttack" },
+    { "name": "Defense Drops", "effect": "XDefend" },
+    { "name": "Speed Drops", "effect": "XSpeed" },
+    { "name": "Special Drops", "effect": "XSpecial" },
+    { "name": "Aim Drops", "effect": "XAccuracy" },
+    { "name": "Guard Drops", "effect": "GuardSpec" },
+    { "name": "Crit Drops", "effect": "DireHit" },
+    { "name": "Wake Horn", "effect": "PokeFlute" }
   ]
 }

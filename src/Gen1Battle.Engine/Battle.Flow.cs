@@ -47,6 +47,11 @@ public sealed partial class Battle
         bool rewrap1 = GetSide(Player.P1).Active.Volatiles.Binding && c2.Type == ChoiceType.Switch;
         bool rewrap2 = GetSide(Player.P2).Active.Volatiles.Binding && c1.Type == ChoiceType.Switch;
 
+        if (c1.Type == ChoiceType.Item || c2.Type == ChoiceType.Item)
+        {
+            UseItems(ref c1, ref c2);
+        }
+
         BattleResult? result = TurnOrder(c1, c2) == Player.P1
             ? DoTurn(Player.P1, c1, rewrap1, skip1, Player.P2, c2, rewrap2, skip2)
             : DoTurn(Player.P2, c2, rewrap2, skip2, Player.P1, c1, rewrap1, skip1);
@@ -111,7 +116,7 @@ public sealed partial class Battle
         }
 
         // Battle menu.
-        if (choice.Type == ChoiceType.Switch)
+        if (choice.Type is ChoiceType.Switch or ChoiceType.Item)
         {
             return null;
         }
@@ -343,6 +348,12 @@ public sealed partial class Battle
         if (choice.Type == ChoiceType.Switch)
         {
             SwitchIn(player, choice.Data, initial: false);
+            return null;
+        }
+
+        // The item was used before anyone moved.
+        if (choice.Type == ChoiceType.Item)
+        {
             return null;
         }
 

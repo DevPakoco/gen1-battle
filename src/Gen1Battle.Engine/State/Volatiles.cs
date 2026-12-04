@@ -31,6 +31,9 @@ public record struct Volatiles
 
     public bool FocusEnergy { get; set; }
 
+    /// <summary>Used an X Accuracy: moves skip the accuracy roll.</summary>
+    public bool XAccuracy { get; set; }
+
     public bool Substitute { get; set; }
 
     public bool Recharging { get; set; }

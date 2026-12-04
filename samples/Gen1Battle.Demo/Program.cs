@@ -38,7 +38,9 @@ for (int i = 0; i < seed.Length; i++)
     seed[i] = (byte)random.Next(Gen1Random.MaxSeedByte + 1);
 }
 
-var battle = Battle.Create(data, roster[..3], roster[3..6], new Gen1Random(seed));
+// Only you have items. Leave out the bag for a battle without them.
+ItemSetup[] bag = [new("Berry Tonic", 3), new("Cure-All Salve"), new("Spark of Life"), new("Attack Drops", 2)];
+var battle = Battle.Create(data, roster[..3], roster[3..6], new Gen1Random(seed), bag);
 var log = new ConsoleBattleLog(battle);
 Console.WriteLine($"Battle number {number}");
 
@@ -82,7 +84,10 @@ Choice PickForComputer(Player player, ChoiceType request)
 
 Choice? Ask(ChoiceType request)
 {
-    Choice[] choices = Choices(Player.P1, request).OrderBy(c => c.Type).ToArray(); // Moves, then switches.
+    Choice[] choices = Choices(Player.P1, request)
+        .Concat(battle.GetItemChoices(Player.P1, request))
+        .OrderBy(c => c.Type) // Moves, then switches, then items.
+        .ToArray();
     if (choices.Length == 1)
     {
         return choices[0];
@@ -119,6 +124,12 @@ string Label(Choice choice)
     {
         Creature c = side.Get(choice.Data);
         return $"Switch to {c.Species.Name} ({c.Hp}/{c.Stats.Hp} HP)";
+    }
+
+    if (choice.Type == ChoiceType.Item)
+    {
+        ItemSlot item = side.Bag[choice.Data - 1];
+        return $"Use {data.GetItem(item.Id).Name} on {side.Get(choice.Target).Species.Name} ({item.Count} left)";
     }
 
     if (choice.Data == 0)

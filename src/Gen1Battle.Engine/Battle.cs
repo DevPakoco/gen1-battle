@@ -15,7 +15,9 @@ namespace Gen1Battle;
 /// <remarks>The API follows pkmn/engine's (MIT); see THIRD_PARTY_NOTICES.md.</remarks>
 public sealed partial class Battle
 {
-    /// <summary>Most choices a player can have: moves 1–4 (or Struggle) plus switches to positions 2–6.</summary>
+    /// <summary>
+    /// Most choices <see cref="GetChoices"/> can give: moves 1–4 (or Struggle) plus switches to positions 2–6.
+    /// </summary>
     public const int MaxChoices = 9;
 
     private readonly Side[] _sides;
@@ -42,12 +44,21 @@ public sealed partial class Battle
     /// <summary>Result of the last <see cref="Update"/>, or null before the first.</summary>
     public BattleResult? LastResult => _lastResult;
 
-    public static Battle Create(GameData data, IReadOnlyList<CreatureSetup> p1, IReadOnlyList<CreatureSetup> p2, IBattleRandom random)
+    /// <summary>
+    /// Creates a battle. Players can only use items if they are given a bag, as link battles don't allow them.
+    /// </summary>
+    public static Battle Create(
+        GameData data,
+        IReadOnlyList<CreatureSetup> p1,
+        IReadOnlyList<CreatureSetup> p2,
+        IBattleRandom random,
+        IReadOnlyList<ItemSetup>? p1Bag = null,
+        IReadOnlyList<ItemSetup>? p2Bag = null)
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(p1);
         ArgumentNullException.ThrowIfNull(p2);
-        return new Battle(data, CreateSide(data, p1), CreateSide(data, p2), random);
+        return new Battle(data, CreateSide(data, p1, p1Bag), CreateSide(data, p2, p2Bag), random);
     }
 
     public Side GetSide(Player player) => _sides[(int)player];
@@ -62,7 +73,7 @@ public sealed partial class Battle
     /// <see cref="Choice.Pass"/> for both and starts the battle.
     /// </summary>
     /// <exception cref="InvalidOperationException">The battle is over.</exception>
-    /// <exception cref="ArgumentException">A choice is not one of <see cref="GetChoices"/>.</exception>
+    /// <exception cref="ArgumentException">A choice is not one of <see cref="GetChoices"/> or <see cref="GetItemChoices"/>.</exception>
     public BattleResult Update(Choice p1, Choice p2, IBattleLog? log = null)
     {
         if (_lastResult is { IsOver: true })
@@ -87,9 +98,9 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// Writes the legal choices for <paramref name="player"/> into <paramref name="output"/> (at
+    /// Writes the legal moves and switches for <paramref name="player"/> into <paramref name="output"/> (at
     /// least <see cref="MaxChoices"/> long) and returns how many there are. <paramref name="request"/>
-    /// is the kind of choice the last <see cref="BattleResult"/> asked for.
+    /// is the kind of choice the last <see cref="BattleResult"/> asked for. For items, see <see cref="GetItemChoices"/>.
     /// </summary>
     public int GetChoices(Player player, ChoiceType request, Span<Choice> output)
     {
@@ -112,14 +123,16 @@ public sealed partial class Battle
         }
     }
 
-    private static Side CreateSide(GameData data, IReadOnlyList<CreatureSetup> setups)
+    private static Side CreateSide(GameData data, IReadOnlyList<CreatureSetup> setups, IReadOnlyList<ItemSetup>? bag)
     {
         if (setups.Count is < 1 or > 6)
         {
             throw new ArgumentException("A party has 1–6 creatures.", nameof(setups));
         }
 
-        return new Side(setups.Select(s => CreateCreature(data, s)).ToArray());
+        return new Side(
+            setups.Select(s => CreateCreature(data, s)).ToArray(),
+            bag?.Select(i => new ItemSlot(data.GetItem(i.Item).Id, i.Count)).ToArray());
     }
 
     private static Creature CreateCreature(GameData data, CreatureSetup setup)
@@ -140,14 +153,21 @@ public sealed partial class Battle
             throw new ArgumentException($"{setup.Species}: give one PP value per move.", nameof(setup));
         }
 
+        if (setup.PPUps is not null && (setup.PPUps.Count != setup.Moves.Length || setup.PPUps.Any(n => n > 3)))
+        {
+            throw new ArgumentException($"{setup.Species}: give 0–3 PP Ups per move.", nameof(setup));
+        }
+
         setup.Dvs.Validate();
         Stats stats = StatCalc.Calc(species.BaseStats, setup.Dvs, setup.StatExp, setup.Level);
 
         var moves = new MoveSlot[4];
+        byte[] ppUps = [3, 3, 3, 3];
         for (int i = 0; i < setup.Moves.Length; i++)
         {
             MoveData move = data.GetMove(setup.Moves[i]);
-            byte pp = setup.PP?[i] ?? move.MaxPP;
+            ppUps[i] = setup.PPUps?[i] ?? 3;
+            byte pp = setup.PP?[i] ?? move.GetMaxPP(ppUps[i]);
             if (pp > 63)
             {
                 throw new ArgumentException($"{setup.Species}: PP is stored in 6 bits (max 63).", nameof(setup));
@@ -162,7 +182,7 @@ public sealed partial class Battle
             throw new ArgumentException($"{setup.Species}: HP {hp} is above max HP {stats.Hp}.", nameof(setup));
         }
 
-        return new Creature(species, setup.Level, stats, moves, hp, setup.Status);
+        return new Creature(species, setup.Level, stats, moves, hp, setup.Status) { PPUps = ppUps };
     }
 
     private void ValidateChoice(Player player, Choice choice)
@@ -176,6 +196,16 @@ public sealed partial class Battle
         {
             BattleResult last = _lastResult.Value;
             request = player == Player.P1 ? last.P1 : last.P2;
+        }
+
+        if (choice.Type == ChoiceType.Item)
+        {
+            if (!GetItemChoices(player, request).Contains(choice))
+            {
+                throw new ArgumentException($"{player}: '{choice}' is not a legal choice. See {nameof(GetItemChoices)}.");
+            }
+
+            return;
         }
 
         Span<Choice> legal = stackalloc Choice[MaxChoices];

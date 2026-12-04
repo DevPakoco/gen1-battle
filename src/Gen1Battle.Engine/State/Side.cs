@@ -9,14 +9,20 @@ public sealed class Side
     /// <summary>Move id meaning "this player skipped the turn because the foe is trapping it".</summary>
     public const byte SkipTurnMove = 255;
 
-    public Side(IReadOnlyList<Creature> party)
+    public Side(IReadOnlyList<Creature> party, ItemSlot[]? bag = null)
     {
         if (party.Count is < 1 or > 6)
         {
             throw new ArgumentException("A party has 1–6 creatures.", nameof(party));
         }
 
+        if (bag?.Length > byte.MaxValue)
+        {
+            throw new ArgumentException($"A bag holds at most {byte.MaxValue} different items.", nameof(bag));
+        }
+
         Party = party;
+        Bag = bag ?? [];
         Order = new byte[party.Count];
         for (int i = 0; i < party.Count; i++)
         {
@@ -26,6 +32,9 @@ public sealed class Side
 
     /// <summary>The party in the order it was given. Never reordered.</summary>
     public IReadOnlyList<Creature> Party { get; }
+
+    /// <summary>The player's items. A used-up item keeps its slot, with none left.</summary>
+    public ItemSlot[] Bag { get; }
 
     /// <summary>
     /// Current party order as 1-based indexes into <see cref="Party"/>. <c>Order[0]</c> is the

@@ -60,6 +60,9 @@ public class GameDataLoaderTests
     [InlineData("""{ "moves": [ { "name": "X", "type": "Poison", "power": 0, "accuracy": 100, "pp": 5, "effect": "Sleep", "tag": "Toxic" } ] }""", "tag Toxic")]
     [InlineData("""{ "typeChart": [ { "attacker": "Fire", "defender": "Water", "multiplier": 4 } ] }""", "multiplier")]
     [InlineData("""{ "typeChart": [ { "attacker": "Fire", "defender": "Water", "multiplier": 0.5 }, { "attacker": "Fire", "defender": "Water", "multiplier": 2 } ] }""", "listed twice")]
+    [InlineData("""{ "items": [ { "name": "X" } ] }""", "effect is missing")]
+    [InlineData("""{ "items": [ { "name": "X", "effect": "HealHp", "amount": 0 } ] }""", "amount must be")]
+    [InlineData("""{ "items": [ { "name": "X", "effect": "Revive", "amount": 20 } ] }""", "amount only goes with")]
     [InlineData("""not json""", "Invalid game data JSON")]
     public void Rejects_bad_data(string json, string message)
     {

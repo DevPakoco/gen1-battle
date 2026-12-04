@@ -26,7 +26,10 @@ public sealed record MoveData(
     public byte Accuracy => (byte)(AccuracyPercent * 255 / 100);
 
     /// <summary>PP with all three PP Ups applied.</summary>
-    public byte MaxPP => (byte)(PP + (3 * Math.Min(PP / 5, 7)));
+    public byte MaxPP => GetMaxPP(3);
+
+    /// <summary>PP with <paramref name="ppUps"/> (0–3) PP Ups applied.</summary>
+    public byte GetMaxPP(int ppUps) => (byte)(PP + (ppUps * Math.Min(PP / 5, 7)));
 }
 
 public static class MoveTargets

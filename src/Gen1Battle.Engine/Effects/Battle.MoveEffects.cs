@@ -455,6 +455,12 @@ public sealed partial class Battle
             _log.Write(new EndEvent(ident, EndReason.ConfusionSilent));
         }
 
+        if (v.XAccuracy)
+        {
+            v.XAccuracy = false;
+            _log.Write(new EndEvent(ident, EndReason.XAccuracySilent));
+        }
+
         if (v.Mist)
         {
             v.Mist = false;

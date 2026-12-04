@@ -12,13 +12,16 @@ public sealed class RandomBattle
     private readonly Choice[] _buffer = new Choice[Battle.MaxChoices];
     private uint _state;
 
-    public RandomBattle(int number)
+    /// <param name="number">The battle's number.</param>
+    /// <param name="items">Give both players three of every item.</param>
+    public RandomBattle(int number, bool items = false)
     {
         _state = (uint)number;
         P1 = Team();
         P2 = Team();
         Seed = Enumerable.Range(0, Gen1Random.Length).Select(_ => (byte)Next(Gen1Random.MaxSeedByte + 1)).ToArray();
-        Battle = Battle.Create(BattleTest.Data, P1, P2, new Gen1Random(Seed));
+        ItemSetup[]? bag = items ? BattleTest.Data.Items.Select(i => new ItemSetup(i.Name, 3)).ToArray() : null;
+        Battle = Battle.Create(BattleTest.Data, P1, P2, new Gen1Random(Seed), bag, bag);
     }
 
     public CreatureSetup[] P1 { get; }
@@ -29,9 +32,15 @@ public sealed class RandomBattle
 
     public Battle Battle { get; }
 
-    /// <summary>A random legal choice, or null if the player has none (a cartridge softlock).</summary>
+    /// <summary>A random legal choice (an item half of the time, if there are any), or null if the player has none (a cartridge softlock).</summary>
     public Choice? Pick(Player player, ChoiceType request)
     {
+        IReadOnlyList<Choice> items = Battle.GetItemChoices(player, request);
+        if (items.Count > 0 && Next(2) == 0)
+        {
+            return Pick(items);
+        }
+
         int n = Battle.GetChoices(player, request, _buffer);
         return n == 0 ? null : _buffer[Next(n)];
     }

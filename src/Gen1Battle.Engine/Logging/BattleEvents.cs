@@ -13,6 +13,9 @@ public sealed record MoveEvent(Ident Source, byte Move, Ident Target, byte FromM
 
 public sealed record SwitchEvent(Ident Who, byte Species, byte Level, ushort Hp, ushort MaxHp, byte Status) : BattleEvent;
 
+/// <summary>A player used an item on a creature. What it did follows.</summary>
+public sealed record ItemEvent(Player Player, byte Item, Ident Target) : BattleEvent;
+
 public sealed record CantEvent(Ident Who, CantReason Reason, byte Move = 0) : BattleEvent;
 
 /// <summary>A creature fainted. <paramref name="Done"/> is true when no more events follow in this update.</summary>
@@ -108,6 +111,7 @@ public enum StartReason : byte
     TypeChange,
     Disable,
     Mimic,
+    XAccuracy,
 }
 
 public enum EndReason : byte
@@ -125,6 +129,7 @@ public enum EndReason : byte
     LightScreenSilent,
     ReflectSilent,
     BideSilent,
+    XAccuracySilent,
 }
 
 public enum ImmuneReason : byte { None, OHKO }

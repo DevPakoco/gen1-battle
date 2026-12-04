@@ -29,6 +29,7 @@ internal sealed class ConsoleBattleLog(Battle battle) : IBattleLog
         SwitchEvent s when s.Who.Player == Player.P1 => $"Go, {Name(s.Who)}!",
         SwitchEvent s => $"The foe sends out {battle.Data.GetSpecies(s.Species).Name}!",
         MoveEvent m => $"{Name(m.Source)} uses {battle.Data.GetMove(m.Move).Name}!",
+        ItemEvent i => $"{battle.Data.GetItem(i.Item).Name} is used on {Name(i.Target)}!",
         DamageEvent d => $"  {Name(d.Who)} {Cause(d.Reason)} ({d.Hp}/{d.MaxHp} HP)",
         HealEvent h => $"  {Name(h.Who)} recovers HP ({h.Hp}/{h.MaxHp} HP)",
         FaintEvent f => $"{Name(f.Who)} faints!",

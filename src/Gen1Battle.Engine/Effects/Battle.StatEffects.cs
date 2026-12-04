@@ -24,7 +24,7 @@ public sealed partial class Battle
         Evasion,
     }
 
-    // effects.asm StatModifierUpEffect. Rage raises Attack through here too.
+    // Rage raises Attack through here too.
     private void Boost(Player player, MoveEffect effect)
     {
         (StageStat stat, int n, BoostReason reason) = effect switch
@@ -41,6 +41,12 @@ public sealed partial class Battle
             _ => throw new ArgumentOutOfRangeException(nameof(effect), effect, "Not a stat-raising effect."),
         };
 
+        Boost(player, stat, n, reason);
+    }
+
+    // effects.asm StatModifierUpEffect. X items call it directly.
+    private void Boost(Player player, StageStat stat, int n, BoostReason reason)
+    {
         Side side = GetSide(player);
         ActiveCreature active = side.Active;
         Ident ident = ActiveIdent(player);

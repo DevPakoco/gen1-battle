@@ -22,4 +22,7 @@ public sealed record CreatureSetup(string Species, params string[] Moves)
 
     /// <summary>PP per move slot; null for max PP.</summary>
     public IReadOnlyList<byte>? PP { get; init; }
+
+    /// <summary>PP Ups used per move slot (0–3 each); null for three on every move.</summary>
+    public IReadOnlyList<byte>? PPUps { get; init; }
 }

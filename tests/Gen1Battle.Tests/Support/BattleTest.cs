@@ -28,10 +28,10 @@ public sealed class BattleTest
     private readonly SwitchEvent[] _startEvents;
     private int _offset;
 
-    public BattleTest(byte[] rolls, CreatureSetup[] p1, CreatureSetup[] p2)
+    public BattleTest(byte[] rolls, CreatureSetup[] p1, CreatureSetup[] p2, ItemSetup[]? p1Bag = null, ItemSetup[]? p2Bag = null)
     {
         Random = new ScriptedRandom(rolls);
-        Battle = Battle.Create(Data, p1, p2, Random);
+        Battle = Battle.Create(Data, p1, p2, Random, p1Bag, p2Bag);
         Expected = Battle.Create(Data, p1, p2, new ScriptedRandom());
 
         // Taken now, before a test lowers expected HP for later turns.
@@ -63,6 +63,8 @@ public sealed class BattleTest
     public static Ident P2(byte index) => new(Player.P2, index);
 
     public static byte Move(string name) => Data.GetMove(name).Id;
+
+    public static byte Item(string name) => Data.GetItem(name).Id;
 
     /// <summary>The expected copy of the creature at party <paramref name="index"/> (as given, 1-based).</summary>
     public Creature ExpectedCreature(Ident who) => Expected.GetSide(who.Player).Party[who.Index - 1];
@@ -104,6 +106,9 @@ public sealed class BattleTest
         int n = Battle.GetChoices(player, request, buffer);
         return buffer[..n];
     }
+
+    /// <summary>The items <paramref name="player"/> can use right now.</summary>
+    public IReadOnlyList<Choice> Items(Player player, ChoiceType request = ChoiceType.Move) => Battle.GetItemChoices(player, request);
 
     /// <summary>The engine's active creature of <paramref name="player"/>.</summary>
     public ActiveCreature Active(Player player) => Battle.GetSide(player).Active;

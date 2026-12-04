@@ -26,10 +26,12 @@ public sealed class GameDataException : Exception
 /// {
 ///   "species":   [ { "name": "...", "types": ["Fire"], "baseStats": { "hp": 39, "attack": 52, "defense": 43, "speed": 65, "special": 50 } } ],
 ///   "moves":     [ { "name": "...", "type": "Normal", "power": 40, "accuracy": 100, "pp": 35, "effect": "None", "tag": "None", "target": "Foe" } ],
-///   "typeChart": [ { "attacker": "Water", "defender": "Fire", "multiplier": 2 } ]
+///   "typeChart": [ { "attacker": "Water", "defender": "Fire", "multiplier": 2 } ],
+///   "items":     [ { "name": "...", "effect": "HealHp", "amount": 20 } ]
 /// }
 /// </code>
 /// Ids are 1-based positions in the arrays. <c>effect</c>, <c>tag</c> and <c>target</c> are optional (<c>target</c> defaults from the effect).
+/// So are <c>items</c> and an item's <c>amount</c> (all HP or PP if left out).
 /// </summary>
 public static class GameDataLoader
 {
@@ -63,7 +65,8 @@ public static class GameDataLoader
         return new GameData(
             BuildSpecies(root.Species ?? []),
             BuildMoves(root.Moves ?? []),
-            BuildTypeChart(root.TypeChart ?? []));
+            BuildTypeChart(root.TypeChart ?? []),
+            BuildItems(root.Items ?? []));
     }
 
     private static List<SpeciesData> BuildSpecies(List<SpeciesJson> list)
@@ -145,6 +148,27 @@ public static class GameDataLoader
         return new TypeChart(result);
     }
 
+    private static List<ItemData> BuildItems(List<ItemJson> list)
+    {
+        Check(list.Count <= 254, "At most 254 items are supported.");
+        var result = new List<ItemData>(list.Count);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < list.Count; i++)
+        {
+            ItemJson item = list[i];
+            string where = $"items[{i}]";
+            string name = RequireName(item.Name, where, names);
+            Check(item.Effect is not null, $"{where} ({name}): effect is missing.");
+            Check(item.Amount is null or (>= 1 and <= 255), $"{where} ({name}): amount must be 1–255.");
+            Check(
+                item.Amount is null || item.Effect is ItemEffect.HealHp or ItemEffect.RestorePP or ItemEffect.RestoreAllPP,
+                $"{where} ({name}): amount only goes with effects HealHp, RestorePP and RestoreAllPP.");
+            result.Add(new ItemData((byte)(i + 1), name, item.Effect!.Value, (byte)(item.Amount ?? 0)));
+        }
+
+        return result;
+    }
+
     private static string RequireName(string? name, string where, HashSet<string> names)
     {
         Check(!string.IsNullOrWhiteSpace(name), $"{where}: name is missing.");
@@ -168,6 +192,8 @@ public static class GameDataLoader
         public List<MoveJson>? Moves { get; set; }
 
         public List<MatchupJson>? TypeChart { get; set; }
+
+        public List<ItemJson>? Items { get; set; }
     }
 
     private sealed class SpeciesJson
@@ -209,6 +235,15 @@ public static class GameDataLoader
         public MoveTag Tag { get; set; }
 
         public MoveTarget? Target { get; set; }
+    }
+
+    private sealed class ItemJson
+    {
+        public string? Name { get; set; }
+
+        public ItemEffect? Effect { get; set; }
+
+        public int? Amount { get; set; }
     }
 
     private sealed class MatchupJson

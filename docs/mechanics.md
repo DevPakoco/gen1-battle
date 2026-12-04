@@ -7,6 +7,7 @@ routine they reproduce, such as `core.asm: CriticalHitTest`.
 - [Random numbers](#random-numbers)
 - [Every roll](#every-roll)
 - [Order within a turn](#order-within-a-turn)
+- [Items](#items)
 - [Decisions](#decisions)
 - [Not included](#not-included)
 
@@ -56,7 +57,7 @@ To match the cartridge, the engine must make the same rolls in the same order.
 
 ## Order within a turn
 
-1. Switches.
+1. Items, then switches.
 2. Turn order: Quick Attack first, Counter last, otherwise by Speed (**R1** on a tie).
 3. The first creature moves, then takes poison, burn and Leech Seed damage. Then the second one does the same.
    The turn stops if a creature faints.
@@ -69,6 +70,25 @@ When a creature moves:
 4. Thrash or trapping length (**R6**, **R7**).
 5. Critical hit (**R8**), damage (**R9**), hit or miss (**R10**).
 6. Side effects (**R13–R18**), if the target is still standing.
+
+## Items
+
+Link battles don't allow items, so these are the rules for the player in the original games' other battles,
+applied to both players. Computer opponents had slightly different ones.
+
+- Items are used before anyone moves, Player 1's first. The user then does nothing, but takes its poison, burn and
+  Leech Seed damage when it would have moved.
+- They can't be used while the creature recharges, uses Rage or Thrash, or is in the middle of a two-turn move.
+- A trapping move goes on while its user uses items: the target still can't move, and each item uses up one attack.
+- Both players choose at the same time, so a creature that had no move to choose (asleep or trapped) loses the
+  turn even if an item frees it.
+
+Bugs of the original games that the engine keeps:
+
+- Curing the status of the active creature also resets its stats, but not its stat stages.
+- A Full Restore does that only if HP is full. Otherwise the Speed or Attack lost to paralysis or a burn stays lost.
+- A Dire Hit lowers the critical hit rate, as Focus Energy does.
+- A Max Ether can be wasted on a move with full PP if the move has PP Ups.
 
 ## Decisions
 
@@ -90,6 +110,7 @@ Where the sources disagree, or where the two Game Boys would:
 
 ## Not included
 
-- Wild battles, running, catching, items, experience and the computer opponent's choices.
+- Wild battles, running, catching, experience and the computer opponent's choices.
+- Items for those (Poké Balls, Poké Doll) or for outside battles, and the stat boosts from badges.
 - Rules added by simulators or tournaments, such as Sleep Clause and turn limits.
 - Yellow's Colosseum 2 rules (shorter sleep, Blizzard freezes less often).
