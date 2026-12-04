@@ -5,6 +5,10 @@
     <IsPackable>false</IsPackable>
     <!-- Runs on newer .NET versions too. -->
     <RollForward>Major</RollForward>
+    <!-- Keeps your own folder path (and user name) out of the built files. Debug keeps it in the .pdb, for breakpoints. -->
+    <PathMap Condition="'$(Configuration)' == 'Debug'">$(MSBuildProjectDirectory)\obj=/_/obj</PathMap>
+    <PathMap Condition="'$(Configuration)' != 'Debug'">$(MSBuildProjectDirectory)=/_/$(MSBuildProjectName)</PathMap>
+    <EnableSourceLink>false</EnableSourceLink>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Gen1Battle.Engine\Gen1Battle.Engine.csproj" />

@@ -7,6 +7,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Gen1Battle</RootNamespace>
     <Description>Generation I link-battle rules engine. No game data included; load your own JSON.</Description>
+    <!-- Keeps your own folder path (and user name) out of the built files. Debug keeps it in the .pdb, for breakpoints. -->
+    <PathMap Condition="'$(Configuration)' == 'Debug'">$(MSBuildProjectDirectory)\obj=/_/obj</PathMap>
+    <PathMap Condition="'$(Configuration)' != 'Debug'">$(MSBuildProjectDirectory)=/_/$(MSBuildProjectName)</PathMap>
+    <EnableSourceLink>false</EnableSourceLink>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Gen1Battle.Tests" />
